@@ -2366,6 +2366,9 @@ enum MatchSourcesRule {
         var rejected: [(LibCh, String)] = []
         /// 1.10.2 (owner §4): known only from a channel guide no schedule links — listed apart, never hidden.
         var unlinked: String? = nil
+        /// 1.10.9 (owner 12-04: Bologna × Roma hidden on the TV by «البطولات المهمة» — a Polish guide card said «pilka nozna»):
+        /// every competition the schedules give for this match, for the important filter and the league order.
+        var schedComps: [String] = []
         /// 1.10.4 (owner 20:50): the competition's rights holders by territory — «صاحب حقوق البطولة», not broadcasters of the match.
         /// 1.10.6 (owner's report 22:33: 3.2 GB then closed): the rows share each rights file's facts (one array per file, the
         /// same buffer for every match) — 1.10.5 copied ~500 facts into each of 3484 matches.
@@ -2529,7 +2532,10 @@ enum MatchSourcesRule {
             for it in pool.forNames(named) where links[it.id] == nil && !removed.contains(where: { $0.channelId == it.id }) {
                 add(it.id, it.name, Proof(kind: .candidate, source: "اقتراح", at: guideAt, detail: "نفس الشبكة واسم قريب، بلا دليل"))
             }
-            let comp = g?.competition ?? sched.compactMap(\.1.competition).first
+            // a match schedule's competition (real kickoff) names the league; a guide's may be a bare word («pilka nozna»)
+            var schedComps: [String] = []
+            for c in sched.compactMap(\.1.competition) where !schedComps.contains(c) { schedComps.append(c) }
+            let comp = sched.first(where: { !$0.0.programmeTimes && $0.1.competition != nil })?.1.competition ?? g?.competition ?? schedComps.first
             var sport = g?.sport ?? MatchGuideRule.SportGuess(sport: .unknown)
             if sport.sport == .unknown {
                 let said = sched.compactMap(\.1.sport).first
@@ -2549,6 +2555,7 @@ enum MatchSourcesRule {
             row.manual = assigned[ai] ?? []
             row.rejected = rejected.filter { links[$0.0.id] == nil }
             row.unlinked = unlinked
+            row.schedComps = schedComps
             rows.append(row)
         }
         return rows.sorted { ($0.start, $0.home) < ($1.start, $1.home) }
@@ -2702,14 +2709,14 @@ enum MatchSourcesRule {
         return has(importantRe, c) && !has(notImportantRe, c)
     }
     static func important(_ r: Row) -> Bool {
-        important(r.competition) || (r.group?.entries.contains { important($0.competition) || important($0.title) } ?? false)
+        important(r.competition) || r.schedComps.contains { important($0) } || (r.group?.entries.contains { important($0.competition) || important($0.title) } ?? false)
     }
     static func rank(_ competition: String?) -> Int {
         guard important(competition), let c = competition else { return 4 }
         return has(italyRe, c) ? 0 : has(spainRe, c) ? 1 : has(englandRe, c) ? 2 : 3
     }
     static func rank(_ r: Row) -> Int {
-        ([r.competition] + (r.group?.entries ?? []).flatMap { [$0.competition, $0.title] }).map { rank($0) }.min() ?? 4
+        ([r.competition] + r.schedComps.map { Optional($0) } + (r.group?.entries ?? []).flatMap { [$0.competition, $0.title] }).map { rank($0) }.min() ?? 4
     }
 
     private static let youthWomenRe = try! NSRegularExpression(pattern: "\\b(youth|junior|juniors|juvenil|primavera|reserves?|women'?s?|womens|feminine|f[ée]minin[e]?|femenin[oa]|frauen|damen|wsl|nwsl|liga f|u-?(1[5-9]|2[0-3]))\\b|سيدات|نسائي|للناشئين|ناشئين|للشباب|تحت ?(17|19|20|21|23)", options: [.caseInsensitive])

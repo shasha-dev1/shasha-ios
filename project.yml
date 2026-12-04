@@ -13,8 +13,8 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.10.8"
-    CURRENT_PROJECT_VERSION: "38"
+    MARKETING_VERSION: "1.10.9"
+    CURRENT_PROJECT_VERSION: "39"
 targets:
   ShashaIOS:
     type: application

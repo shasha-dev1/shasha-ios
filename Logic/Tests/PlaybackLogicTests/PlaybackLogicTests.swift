@@ -1353,6 +1353,24 @@ final class MatchSourcesRuleTests: XCTestCase {
         XCTAssertFalse(hits("Sky Sports UHD Event", "GB").contains("2:true"))       // the HD channel is not the UHD one
     }
 
+    /// Owner 12-04: Bologna × Roma hidden on the TV by «البطولات المهمة» — the Polish guide card said «pilka nozna»; the
+    /// schedule's Serie A now counts (same vector as the TV's MatchSourcesCoreTest).
+    func testAScheduleCompetitionKeepsTheMatchAmongTheImportantOnes() throws {
+        let pl = R.Entry(channel: "PL: ELEVEN SPORTS 3 ᴴᴰ", source: "S1", start: ko, stop: ko + 135 * m, title: "Bologna FC - AS Roma",
+                         teams: R.teams("Bologna FC - AS Roma")!, kind: .live, description: nil, category: nil, channelId: "7", general: false,
+                         competition: "pilka nozna", sport: R.SportGuess(sport: .football), audience: [])
+        let roma = #"{"home":"Bologna","away":"Roma","kickoff":"2026-11-23T20:00:00Z","competition":"Serie A","sport":"football","channels":[{"name":"DAZN","country":"GB"}]}"#
+        let rows = S.merge(R.group([pl]), sources: [try S.parse(file("guide", roma), now: 0)], idx: idx, pool: pool, manual: [], guideSource: "دليل المزوّد",
+                           guideAt: 1, from: ko - 20 * 3_600_000, to: ko + 28 * 3_600_000)
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertEqual(rows[0].competition, "Serie A")
+        XCTAssertTrue(S.important(rows[0]))
+        XCTAssertEqual(S.rank(rows[0]), 0)
+        let shown = S.rowsFor(rows, now: ko - 60 * m, dayStart: ko - 20 * 3_600_000, tomorrow: ko + 4 * 3_600_000, end: ko + 28 * 3_600_000,
+                              day: 0, nowOnly: false, sport: .football, importantOnly: true)
+        XCTAssertEqual(shown.map(\.home), ["Bologna FC"])
+    }
+
     func testOneRowPerMatchWithEveryProofAndSuggestionsApart() throws {
         let g = R.group([epg("AR: beIN SPORTS 2 ᴴᴰ", "1", "Brentford vs Everton - English Premier League", ko - 30 * m, 150)])
         let src = try S.parse(file("guide", brentford), now: 0)
