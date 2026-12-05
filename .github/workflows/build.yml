@@ -71,7 +71,7 @@ jobs:
         with:
           name: Shasha-unsigned-ipa
           path: Shasha-unsigned.ipa
-          retention-days: 3
+          retention-days: 2
 
       # Short result + errors on the ci-logs branch (read by the developer with git, no API needed).
       - name: Publish build summary
