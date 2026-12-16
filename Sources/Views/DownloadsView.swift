@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// 1.8.0: films and episodes kept on the phone. Everything here is read from the phone: the list, the files, the
 /// resume points and the kept subtitles — nothing waits for the provider or Google.
@@ -7,6 +8,8 @@ struct DownloadsView: View {
     @EnvironmentObject var library: Library
     @Binding var play: PlayItem?
     @State private var deleting: DownloadItem?
+    @State private var sharing: ShareFile?
+    @State private var shareFailed = false
 
     var body: some View {
         List {
@@ -33,6 +36,14 @@ struct DownloadsView: View {
                             titleVisibility: .visible) {
             Button("حذف", role: .destructive) { if let d = deleting { dl.delete(d.id) }; deleting = nil }
         } message: { Text("نقطة التوقف والترجمة تبقى.") }
+        .sheet(item: $sharing, onDismiss: { Downloads.clearShared() }) { f in
+            ShareSheet(items: [f.url]).ignoresSafeArea()
+        }
+        .alert("ما قدرت أجهّز الملف للمشاركة", isPresented: $shareFailed) { Button("حسنًا", role: .cancel) {} }
+    }
+
+    private func share(_ it: DownloadItem) {
+        if let u = dl.shareCopy(it.id) { sharing = ShareFile(url: u) } else { shareFailed = true }
     }
 
     private func mb(_ n: Int64) -> String { Downloads.size(n) }
@@ -53,6 +64,7 @@ struct DownloadsView: View {
                 switch it.state {
                 case .done:
                     Button { playItem(it) } label: { Label("تشغيل", systemImage: "play.fill") }.buttonStyle(.borderedProminent)
+                    Button { share(it) } label: { Label("مشاركة", systemImage: "square.and.arrow.up") }.buttonStyle(.bordered)
                 case .downloading, .queued, .waitingPlayback:
                     Button { dl.pause(it.id) } label: { Label("إيقاف مؤقت", systemImage: "pause.fill") }.buttonStyle(.bordered)
                 case .waitingWifi:
@@ -160,4 +172,15 @@ struct CellularAsk: ViewModifier {
             Text("«\(dl.items.first { $0.id == dl.cellularAsk }?.title ?? "")» ينتظر Wi‑Fi. تكمل ببيانات الجوال؟ قد يستهلك عدة GB.")
         }
     }
+}
+
+/// 1.10.10: the file handed to the share sheet (AirDrop, «حفظ في الملفات»…).
+struct ShareFile: Identifiable { let url: URL; var id: String { url.path } }
+
+struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+    func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
 }

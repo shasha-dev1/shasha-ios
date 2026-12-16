@@ -199,6 +199,31 @@ final class Downloads: NSObject, ObservableObject {
         return DownloadRule.isComplete(have: fileSize(u), total: it.total) ? u : nil
     }
 
+    /// 1.10.10: a finished file under its own name («العنوان.mkv») for the share sheet (AirDrop, Files…).
+    /// A hard link in tmp: no copy, no extra space; the folder is emptied before each share and after it.
+    func shareCopy(_ id: String) -> URL? {
+        guard let it = items.first(where: { $0.id == id }), it.state == .done else { return nil }
+        let src = doneURL(id)
+        guard DownloadRule.isComplete(have: fileSize(src), total: it.total) else { return nil }
+        Self.clearShared()
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("Share", isDirectory: true)
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        let bad = CharacterSet(charactersIn: "/\\:?*\"<>|").union(.newlines).union(.controlCharacters)
+        var name = it.title.components(separatedBy: bad).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        if name.isEmpty { name = "shasha-\(id)" }
+        if name.count > 120 { name = String(name.prefix(120)) }
+        let ext = it.ext.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        let dest = dir.appendingPathComponent(ext.isEmpty ? name : name + "." + ext)
+        do { try fm.linkItem(at: src, to: dest) } catch { return nil }
+        return dest
+    }
+
+    nonisolated static func clearShared() {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("Share", isDirectory: true)
+        try? FileManager.default.removeItem(at: dir)
+    }
+
     // MARK: Viewer actions
 
     func add(source: Source, key: String, kind: String, streamId: String, ext: String, title: String,
