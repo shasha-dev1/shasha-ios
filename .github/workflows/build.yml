@@ -13,11 +13,11 @@ jobs:
     # 1.7.9: macos-14 was retired (2 Nov 2026) and macos-15 (arm64) jobs were not picked up for capacity; the Intel
     # image of the same macOS 15 / Xcode builds the same iOS arm64 app (only the build machine differs).
     # 1.10.10: back to macos-15 (Apple Silicon): the Intel pool did not pick up jobs on 16 Dec 2026 (capacity).
-    # 16 Dec 2026: both pools at once (same macOS 15 / Xcode 16.4); whichever machine picks it up builds the app.
+    # 16 Dec 2026: macOS 26 (newer Xcode) added as a third pool. Earlier: both pools at once (same macOS 15 / Xcode 16.4); whichever machine picks it up builds the app.
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel]
+        os: [macos-15, macos-15-intel, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
     env:
